@@ -2,7 +2,7 @@ import {
   BLOCKED_KEYWORD_REASON,
   findBlockedKeyword,
 } from "@/lib/keyword-blocklist";
-import { detectSpriteAtlas } from "@/lib/sprite-atlas";
+import { detectSpriteAtlas, SPRITE_MAX_ROWS } from "@/lib/sprite-atlas";
 import { normalizeSpriteVersionNumber } from "@/lib/sprite-version";
 import { isAllowedAssetUrl } from "@/lib/url-allowlist";
 import { containsUrl, URL_BLOCKED_REASON } from "@/lib/url-blocklist";
@@ -130,7 +130,7 @@ export function validateSubmission(
       ok: false,
       status: 400,
       error: "invalid_spritesheet",
-      message: `Spritesheet must preserve the 8x9 (1536x1872) or v2 8x11 (1536x2288) atlas ratio. Got ${width}x${height}, which the pet viewer would squash and misalign.`,
+      message: `Spritesheet must preserve the 8x9 (1536x1872) or an 8xN (N = 10..${SPRITE_MAX_ROWS}, e.g. v2 8x11 = 1536x2288) atlas ratio. Got ${width}x${height}, which the pet viewer would squash and misalign.`,
       got: { width, height },
     };
   }

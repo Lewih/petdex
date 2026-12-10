@@ -453,7 +453,7 @@ async function analyzeAssets(row: SubmittedPet): Promise<AssetAnalysis> {
       const atlas = detectSpriteAtlas(metadata.width, metadata.height);
       if (!atlas) {
         reasons.push(
-          "spritesheet dimensions do not match a supported 8x9 or v2 8x11 atlas.",
+          "spritesheet dimensions do not match a supported 8x9 or taller 8xN atlas.",
         );
       } else if (atlas.version !== row.spriteVersionNumber) {
         reasons.push(

@@ -6,16 +6,16 @@ export type SpriteAtlasVersion = 1 | 2;
 
 export type SpriteAtlasLayout = {
   version: SpriteAtlasVersion;
-  rows: 9 | 11;
+  rows: number;
   width: number;
   height: number;
   scale: number;
 };
 
-const layouts = [
-  { version: 1 as const, rows: 9 as const },
-  { version: 2 as const, rows: 11 as const },
-];
+/** Rows in the classic sheet; the nine canonical states sit above any extras. */
+export const SPRITE_CLASSIC_ROWS = 9;
+/** Upper bound on rows in one sheet (the 8x11 v2 sheet is the standard tall one). */
+export const SPRITE_MAX_ROWS = 40;
 
 /**
  * Identify a supported atlas from its dimensions without decoding pixels.
@@ -38,23 +38,21 @@ export function detectSpriteAtlas(
     return null;
   }
 
-  for (const layout of layouts) {
-    const canonicalWidth = SPRITE_COLUMNS * SPRITE_FRAME_WIDTH;
-    const canonicalHeight = layout.rows * SPRITE_FRAME_HEIGHT;
-    const widthBigInt = BigInt(width);
-    const heightBigInt = BigInt(height);
-    const canonicalWidthBigInt = BigInt(canonicalWidth);
-    const canonicalHeightBigInt = BigInt(canonicalHeight);
+  const canonicalWidth = SPRITE_COLUMNS * SPRITE_FRAME_WIDTH;
+  for (let rows = SPRITE_CLASSIC_ROWS; rows <= SPRITE_MAX_ROWS; rows++) {
+    const canonicalHeight = rows * SPRITE_FRAME_HEIGHT;
     if (
       width % SPRITE_COLUMNS !== 0 ||
-      height % layout.rows !== 0 ||
-      widthBigInt * canonicalHeightBigInt !==
-        heightBigInt * canonicalWidthBigInt
+      height % rows !== 0 ||
+      BigInt(width) * BigInt(canonicalHeight) !==
+        BigInt(height) * BigInt(canonicalWidth)
     )
       continue;
 
     return {
-      ...layout,
+      // Anything taller than the classic sheet extends v2.
+      version: rows === SPRITE_CLASSIC_ROWS ? 1 : 2,
+      rows,
       width,
       height,
       scale: width / canonicalWidth,
@@ -64,9 +62,12 @@ export function detectSpriteAtlas(
   return null;
 }
 
-export function canonicalSpriteDimensions(version: SpriteAtlasVersion) {
+export function canonicalSpriteDimensions(
+  version: SpriteAtlasVersion,
+  rows = version === 2 ? 11 : SPRITE_CLASSIC_ROWS,
+) {
   return {
     width: SPRITE_COLUMNS * SPRITE_FRAME_WIDTH,
-    height: (version === 2 ? 11 : 9) * SPRITE_FRAME_HEIGHT,
+    height: rows * SPRITE_FRAME_HEIGHT,
   };
 }

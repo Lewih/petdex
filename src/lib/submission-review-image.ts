@@ -7,13 +7,14 @@ import {
   SPRITE_COLUMNS,
   SPRITE_FRAME_HEIGHT,
   SPRITE_FRAME_WIDTH,
+  SPRITE_MAX_ROWS,
 } from "@/lib/sprite-atlas";
 
 const POLICY_BACKGROUND = { r: 120, g: 120, b: 120 };
-// Preserve the largest integer-cell atlas accepted by sprite-atlas.ts. The
-// v2 contract allows a 2x 8x11 sheet (3072x4576), whose height is above the
-// old 4096px guard and must still reach the visual review stage.
-const MAX_POLICY_SOURCE_DIMENSION = 4576;
+// Preserve the largest integer-cell atlas accepted by sprite-atlas.ts: the
+// tallest sheet (SPRITE_MAX_ROWS rows at 1x) must still reach the visual
+// review stage. The pixel budget below caps larger scales.
+const MAX_POLICY_SOURCE_DIMENSION = SPRITE_MAX_ROWS * SPRITE_FRAME_HEIGHT;
 const MAX_POLICY_SOURCE_PIXELS = 16_777_216;
 const MAX_POLICY_OUTPUT_CHARS = 2 * 1024 * 1024;
 
@@ -55,11 +56,11 @@ export async function preparePolicyReviewImage(
       return {
         ok: false,
         reason:
-          "Spritesheet must preserve the 8x9 (1536x1872) or v2 8x11 (1536x2288) atlas ratio for policy OCR review.",
+          "Spritesheet must preserve the 8x9 (1536x1872) or an 8xN (N up to 40) atlas ratio for policy OCR review.",
       };
     }
 
-    const canonical = canonicalSpriteDimensions(layout.version);
+    const canonical = canonicalSpriteDimensions(layout.version, layout.rows);
     const source = await sharp(spriteBuffer)
       .ensureAlpha()
       .resize({
@@ -96,8 +97,8 @@ export async function preparePolicyReviewImage(
   }
 }
 
-function renderPolicyContactSheet(source: Buffer, rows: 9 | 11): Buffer {
-  const { width, height } = canonicalSpriteDimensions(rows === 11 ? 2 : 1);
+function renderPolicyContactSheet(source: Buffer, rows: number): Buffer {
+  const { width, height } = canonicalSpriteDimensions(rows === 9 ? 1 : 2, rows);
   const output = Buffer.alloc(width * height * 4);
   for (let index = 0; index < output.length; index += 4) {
     output[index] = POLICY_BACKGROUND.r;
@@ -114,11 +115,12 @@ function renderPolicyContactSheet(source: Buffer, rows: 9 | 11): Buffer {
     }
   }
 
-  // v2 adds two rows of look-direction frames. They are not animation
-  // states in the classic viewer, but policy review still needs to inspect
-  // every visible cell instead of silently dropping those rows.
-  if (rows === 11) {
-    for (let row = 9; row < 11; row++) {
+  // Rows past the nine animation states (v2 look-direction frames, named
+  // extra rows) are not states in the classic viewer, but policy review
+  // still needs to inspect every visible cell instead of silently dropping
+  // them.
+  if (rows > 9) {
+    for (let row = 9; row < rows; row++) {
       for (let column = 0; column < SPRITE_COLUMNS; column++) {
         copyCellOverBackground(
           source,
