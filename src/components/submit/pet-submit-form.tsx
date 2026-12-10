@@ -21,6 +21,8 @@ import { deriveSlug } from "@/lib/slug";
 import {
   canonicalSpriteDimensions,
   detectSpriteAtlas,
+  SPRITE_MAX_ROWS,
+  withinSpriteLimits,
 } from "@/lib/sprite-atlas";
 import { parseSpriteVersionNumber } from "@/lib/sprite-version";
 import {
@@ -344,6 +346,10 @@ export function PetSubmitForm() {
           // Mirror the server-side grid check so the preview never says
           // "ready" for a sheet /api/submit will reject.
           issues.push(t("issues.badGrid", { width, height }));
+        } else if (!withinSpriteLimits(width, height)) {
+          issues.push(
+            t("issues.tooLarge", { width, height, maxRows: SPRITE_MAX_ROWS }),
+          );
         } else if (
           spriteVersion.ok &&
           atlas.version !== spriteVersion.version

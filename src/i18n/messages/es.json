@@ -383,7 +383,8 @@
         "invalidSpriteVersion": "pet.json tiene un spriteVersionNumber no compatible: {value}. Usa 1, 2 u omítelo.",
         "unreadableSpritesheet": "No se puede leer la imagen del spritesheet.",
         "tooSmall": "El spritesheet parece muy pequeño ({width}×{height}). Usa {classicWidth}×{classicHeight} (8×9) o {v2Width}×{v2Height} (v2 8×11).",
-        "badGrid": "La grilla del spritesheet es {width}×{height}, que no coincide con la grilla 8×9 (1536×1872) ni la v2 8×11 (1536×2288), así que los frames se verían desalineados.",
+        "badGrid": "La grilla del spritesheet es {width}×{height}, que no coincide con la grilla 8×9 (1536×1872) ni la v2 8×11 (1536×2288) ni una grilla 8×N más alta, así que los frames se verían desalineados.",
+        "tooLarge": "El spritesheet es demasiado grande ({width}×{height}). El límite es {maxRows} filas y unos 16,7 millones de píxeles.",
         "spriteVersionMismatch": "Las dimensiones del spritesheet usan v{detected}, pero pet.json declara v{declared}. Actualiza spriteVersionNumber antes de enviarlo.",
         "spritesheetMissingPetInfo": "No se encontró pet.json junto a este spritesheet, así que se generó un nombre/descripción de relleno. Completa el nombre y la descripción abajo antes de enviar."
       }
