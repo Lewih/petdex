@@ -24,6 +24,7 @@ const agent_hooks = @import("agent_hooks.zig");
 const dsh_integration = @import("dsh_integration.zig");
 const plat = @import("plat.zig");
 const installer = @import("installer.zig");
+const image_header = @import("image_header.zig");
 const remote_agents = @import("remote_agents.zig");
 const remote_ssh = @import("remote_ssh.zig");
 const remote_writeback = @import("remote_writeback.zig");
@@ -1182,6 +1183,8 @@ fn armFrameTimer(model: *const Model, fx: *Effects) void {
 /// registry caps is on the upstream PR list.
 const Sheet = struct {
     pixels: []u8 = &.{},
+    /// The allocation `pixels` is a prefix of; this is what gets freed.
+    alloc: []u8 = &.{},
     width: usize = 0,
     height: usize = 0,
     rows: usize = 9,
@@ -1454,10 +1457,10 @@ fn readPetSheetBytes(entry: *const CatalogEntry, buf: []u8) ?[]const u8 {
 }
 
 /// Encoded sheets are a few megabytes at most; the decoded RGBA is the
-/// big side. The decode buffer is sized for the tallest sheet we accept:
+/// big side. The decode buffer is sized from the encoded header
+/// (`image_header.size`), and never past the tallest sheet we accept:
 /// 8 columns x `max_sheet_rows` rows of 192x208 cells at 1x
-/// (1536x8320x4 = 51.1MB). The usual 8x11 sheet (13.4MB) touches only its
-/// own pages of that allocation.
+/// (1536x8320x4 = 51.1MB). A header we cannot read falls back to that cap.
 const max_sheet_rows: usize = 40;
 const max_sheet_file_bytes: usize = 8 * 1024 * 1024;
 const max_sheet_pixel_bytes: usize = 1536 * (max_sheet_rows * 208) * 4;
@@ -1494,17 +1497,21 @@ fn decodeSheet(fx: *Effects, entry: *const CatalogEntry) ?Sheet {
     defer boot_allocator.free(file_buf);
     const encoded = readPetSheetBytes(entry, file_buf) orelse return null;
 
-    const pixel_buf = boot_allocator.alloc(u8, max_sheet_pixel_bytes) catch return null;
+    const want = image_header.pixelBytes(encoded, max_sheet_pixel_bytes) orelse return null;
+    const pixel_buf = boot_allocator.alloc(u8, want) catch return null;
     var keep_pixels = false;
     defer if (!keep_pixels) boot_allocator.free(pixel_buf);
 
     const decoded = services.decodeImage(encoded, pixel_buf) catch return null;
     if (decoded.width == 0 or decoded.height == 0) return null;
+    const used = decoded.width * decoded.height * 4;
+    if (used > pixel_buf.len) return null;
     // The decoder slices the caller's buffer, so the pixels are already
     // at the front: keep the allocation and record the used length.
     keep_pixels = true;
     var out: Sheet = .{
-        .pixels = pixel_buf[0 .. decoded.width * decoded.height * 4],
+        .pixels = pixel_buf[0..used],
+        .alloc = pixel_buf,
         .width = decoded.width,
         .height = decoded.height,
     };
@@ -1521,12 +1528,10 @@ fn loadSheetForPet(fx: *Effects, entry: *const CatalogEntry) bool {
     return true;
 }
 
-/// Sheet pixels are a slice into a `max_sheet_pixel_bytes` allocation,
-/// so the free has to restore the original length.
+/// Sheet pixels are a prefix of `s.alloc`, so free that, not the slice.
 fn freeSheet(s: *Sheet) void {
-    if (s.pixels.len == 0) return;
-    const base: []u8 = s.pixels.ptr[0..max_sheet_pixel_bytes];
-    boot_allocator.free(base);
+    if (s.alloc.len == 0) return;
+    boot_allocator.free(s.alloc);
     s.* = .{};
 }
 
@@ -5727,6 +5732,7 @@ test {
     _ = hook_server;
     _ = session_reconcile;
     _ = installer;
+    _ = image_header;
     _ = plat;
     _ = remote_agents;
     _ = remote_runtime;
