@@ -374,6 +374,63 @@ describe("pet-pack-v3 extra rows and behaviors", () => {
     ).toThrow();
   });
 
+  it("rejects two names sharing one grid row", () => {
+    const atlas = (rows: Record<string, unknown>) => ({
+      ...makeValidPack().atlas,
+      rows,
+    });
+    // 'a' sits on the row idle already uses; 'b' and 'c' collide with each other.
+    expect(() =>
+      parsePetPackV3({
+        ...makeValidPack(),
+        atlas: atlas({ a: { row: 0, frames: 6 } }),
+      }),
+    ).toThrow();
+    expect(() =>
+      parsePetPackV3({
+        ...makeValidPack(),
+        atlas: atlas({ b: { row: 9, frames: 6 }, c: { row: 9, frames: 6 } }),
+      }),
+    ).toThrow();
+  });
+
+  it("pins behavior edge cases: bounds, null facing, empty behaviors", () => {
+    const ok = (behaviors: unknown) =>
+      parsePetPackV3(withExtras({ behaviors })).behaviors;
+    expect(ok({})).toEqual({});
+    expect(ok({ sleep: { row: "onsen", afterSeconds: 10 } })).toBeDefined();
+    expect(ok({ sleep: { row: "onsen", afterSeconds: 86400 } })).toBeDefined();
+    expect(() =>
+      ok({ sleep: { row: "onsen", afterSeconds: 86401 } }),
+    ).toThrow();
+    expect(() =>
+      ok({ idle: { rows: Array.from({ length: 17 }, () => "idle") } }),
+    ).toThrow();
+    expect(() => parsePetPackV3(withExtras({ facing: null }))).toThrow();
+    // A row index equal to the atlas row count is off the sheet.
+    expect(() =>
+      parsePetPackV3({
+        ...makeValidPack(),
+        atlas: {
+          ...makeValidPack().atlas,
+          rows: { past: { row: 11, frames: 6 } },
+        },
+      }),
+    ).toThrow();
+  });
+
+  it("drops an own __proto__ key instead of polluting or resolving it", () => {
+    const parsed = parsePetPackV3(
+      withExtras({
+        behaviors: JSON.parse(
+          '{"idle":{"row":"idle"},"__proto__":{"row":"idle"}}',
+        ),
+      }),
+    );
+    expect(parsed.behaviors).toEqual({ idle: { row: "idle" } });
+    expect(({} as Record<string, unknown>).row).toBeUndefined();
+  });
+
   it("rejects an unknown facing value", () => {
     expect(() => parsePetPackV3(withExtras({ facing: "up" }))).toThrow();
   });

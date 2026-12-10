@@ -137,6 +137,25 @@ export const petPackAtlasSchema = z
       }
     }
 
+    // Two names on one grid row would draw the same art for different
+    // meanings, which is always an authoring mistake.
+    const seenRows = new Map<number, string>();
+    for (const [group, specs] of groups) {
+      for (const [name, spec] of Object.entries(specs)) {
+        if (!spec) continue;
+        const prior = seenRows.get(spec.row);
+        if (prior !== undefined) {
+          ctx.addIssue({
+            code: "custom",
+            path: [group, name, "row"],
+            message: `${group} '${name}' reuses grid row ${spec.row} already used by '${prior}'`,
+          });
+        } else {
+          seenRows.set(spec.row, name);
+        }
+      }
+    }
+
     for (const name of Object.keys(atlas.rows ?? {})) {
       if (CANONICAL_STATE_SET.has(name)) {
         ctx.addIssue({
