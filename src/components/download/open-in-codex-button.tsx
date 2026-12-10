@@ -45,7 +45,7 @@ export function OpenInCodexButton({
 }: OpenInCodexButtonProps) {
   const [mounted, setMounted] = useState(false);
   const [supported, setSupported] = useState(false);
-  const [sheetOk, setSheetOk] = useState(false);
+  const [tooTall, setTooTall] = useState(false);
   const t = useTranslations("openInCodex");
 
   useEffect(() => {
@@ -53,20 +53,21 @@ export function OpenInCodexButton({
     setSupported(isCodexDesktopOs());
   }, []);
 
-  // Hide the button until the sheet is known to fit ChatGPT's 8x9 / 8x11
-  // atlases; taller sheets (named extra rows) would misrender there.
+  // Shown right away (every pet predating taller sheets fits ChatGPT's 8x9 /
+  // 8x11 atlases); hidden once the sheet, already loading for the page, turns
+  // out taller, since extra rows would misrender there.
   useEffect(() => {
-    setSheetOk(false);
+    setTooTall(false);
     const img = new Image();
     img.onload = () =>
-      setSheetOk(isCodexCompatibleSheet(img.naturalWidth, img.naturalHeight));
+      setTooTall(!isCodexCompatibleSheet(img.naturalWidth, img.naturalHeight));
     img.src = spritesheetUrl;
     return () => {
       img.onload = null;
     };
   }, [spritesheetUrl]);
 
-  if (!mounted || !supported || !sheetOk) return null;
+  if (!mounted || !supported || tooTall) return null;
 
   const fallbackHref = "https://chatgpt.com/codex/download";
   const deepLink = buildCodexInstallUrl({

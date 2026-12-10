@@ -16,6 +16,8 @@ export type SpriteAtlasLayout = {
 export const SPRITE_CLASSIC_ROWS = 9;
 /** Upper bound on rows in one sheet (the 8x11 v2 sheet is the standard tall one). */
 export const SPRITE_MAX_ROWS = 40;
+/** Largest sheet (width x height, in pixels) any pipeline stage will decode. */
+export const SPRITE_MAX_PIXELS = 16_777_216;
 
 /**
  * Identify a supported atlas from its dimensions without decoding pixels.

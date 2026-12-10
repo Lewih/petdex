@@ -374,6 +374,22 @@ describe("pet-pack-v3 extra rows and behaviors", () => {
     ).toThrow();
   });
 
+  it("caps atlas rows and pixels so a pack cannot ask for an enormous sheet", () => {
+    const sheet = (rows: number, width = 1536) => ({
+      ...makeValidPack(),
+      atlas: {
+        ...makeValidPack().atlas,
+        width,
+        height: rows * 208,
+      },
+    });
+    expect(() => parsePetPackV3(sheet(40))).not.toThrow();
+    expect(() => parsePetPackV3(sheet(41))).toThrow();
+    expect(() => parsePetPackV3(sheet(4000))).toThrow();
+    // 40 rows at 4x width stays within the row cap but not the pixel cap.
+    expect(() => parsePetPackV3(sheet(40, 1536 * 4))).toThrow();
+  });
+
   it("rejects an unknown facing value", () => {
     expect(() => parsePetPackV3(withExtras({ facing: "up" }))).toThrow();
   });

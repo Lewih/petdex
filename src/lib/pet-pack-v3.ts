@@ -1,5 +1,7 @@
 import { z } from "zod";
 
+import { SPRITE_MAX_PIXELS, SPRITE_MAX_ROWS } from "@/lib/sprite-atlas";
+
 export const PET_PACK_V3_SCHEMA_VERSION = 3 as const;
 
 export const PET_ANIMATION_STATES = [
@@ -113,6 +115,21 @@ export const petPackAtlasSchema = z
     const columns = Math.floor(atlas.width / atlas.frameWidth);
     const rows = Math.floor(atlas.height / atlas.frameHeight);
 
+    if (rows > SPRITE_MAX_ROWS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["height"],
+        message: `atlas has ${rows} rows; the maximum is ${SPRITE_MAX_ROWS}`,
+      });
+    }
+    if (atlas.width * atlas.height > SPRITE_MAX_PIXELS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["width"],
+        message: `atlas exceeds ${SPRITE_MAX_PIXELS} pixels`,
+      });
+    }
+
     const groups = [
       ["states", atlas.states],
       ["rows", atlas.rows ?? {}],
@@ -135,6 +152,14 @@ export const petPackAtlasSchema = z
           });
         }
       }
+    }
+
+    if (Object.keys(atlas.rows ?? {}).length > SPRITE_MAX_ROWS) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["rows"],
+        message: `atlas.rows names more than ${SPRITE_MAX_ROWS} rows`,
+      });
     }
 
     for (const name of Object.keys(atlas.rows ?? {})) {
