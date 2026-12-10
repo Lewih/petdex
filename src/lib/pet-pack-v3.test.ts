@@ -323,7 +323,15 @@ describe("pet-pack-v3 extra rows and behaviors", () => {
     ).toThrow();
   });
 
-  it("clamps nothing silently: bad holdSeconds / afterSeconds are rejected", () => {
+  it("does not resolve behavior rows through Object.prototype", () => {
+    for (const ref of ["constructor", "toString", "__proto__"]) {
+      expect(() =>
+        parsePetPackV3(withExtras({ behaviors: { idle: { row: ref } } })),
+      ).toThrow();
+    }
+  });
+
+  it("rejects out-of-range holdSeconds and afterSeconds", () => {
     expect(() =>
       parsePetPackV3(
         withExtras({ behaviors: { idle: { row: "idle", holdSeconds: 0 } } }),

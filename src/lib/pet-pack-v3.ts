@@ -229,11 +229,12 @@ export const petPackV3Schema = z
           message: "afterSeconds is only valid on the 'sleep' behavior",
         });
       }
-      for (const ref of behavior.rows ?? [behavior.row ?? ""]) {
+      const refs = behavior.rows ?? (behavior.row ? [behavior.row] : []);
+      for (const ref of refs) {
         const declared =
           (CANONICAL_STATE_SET.has(ref) &&
-            pack.atlas.states[ref as PetAnimationState] !== undefined) ||
-          pack.atlas.rows?.[ref] !== undefined;
+            Object.hasOwn(pack.atlas.states, ref)) ||
+          Object.hasOwn(pack.atlas.rows ?? {}, ref);
         if (!declared) {
           ctx.addIssue({
             code: "custom",
