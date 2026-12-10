@@ -1453,11 +1453,32 @@ fn readPetSheetBytes(entry: *const CatalogEntry, buf: []u8) ?[]const u8 {
     return null;
 }
 
-/// Encoded sheets are well under a megabyte; the decoded RGBA is the
-/// big side (1536x2288x4 = 13.4MB), so the decode buffer is sized for
-/// the largest sheet the platform codecs accept at our aspect.
-const max_sheet_file_bytes: usize = 4 * 1024 * 1024;
-const max_sheet_pixel_bytes: usize = 16 * 1024 * 1024;
+/// Encoded sheets are a few megabytes at most; the decoded RGBA is the
+/// big side. The decode buffer is sized for the tallest sheet we accept:
+/// 8 columns x `max_sheet_rows` rows of 192x208 cells at 1x
+/// (1536x8320x4 = 51.1MB). The usual 8x11 sheet (13.4MB) touches only its
+/// own pages of that allocation.
+const max_sheet_rows: usize = 40;
+const max_sheet_file_bytes: usize = 8 * 1024 * 1024;
+const max_sheet_pixel_bytes: usize = 1536 * (max_sheet_rows * 208) * 4;
+
+/// Rows in a decoded sheet: 9 classic, 11 v2, or any taller 8xN sheet that
+/// keeps the 192x208 cell ratio (named extra rows). Sheets shorter than a
+/// full 9 rows read as classic; the count is capped at `max_sheet_rows`.
+fn sheetRows(width: usize, height: usize) usize {
+    if (width == 0) return 9;
+    const rows = height * 1536 / (width * 208);
+    return @min(@max(rows, 9), max_sheet_rows);
+}
+
+test "sheetRows reads classic, v2 and taller sheets" {
+    try std.testing.expectEqual(@as(usize, 9), sheetRows(1536, 1872));
+    try std.testing.expectEqual(@as(usize, 11), sheetRows(1536, 2288));
+    try std.testing.expectEqual(@as(usize, 34), sheetRows(1536, 34 * 208));
+    try std.testing.expectEqual(@as(usize, 34), sheetRows(768, 34 * 104));
+    try std.testing.expectEqual(@as(usize, 9), sheetRows(1536, 2000));
+    try std.testing.expectEqual(@as(usize, 9), sheetRows(0, 100));
+}
 
 /// Decode a pet sheet through the platform image codec (CGImageSource
 /// on macOS, gdk-pixbuf on Linux, WIC on Windows), the same seam
@@ -1487,7 +1508,7 @@ fn decodeSheet(fx: *Effects, entry: *const CatalogEntry) ?Sheet {
         .width = decoded.width,
         .height = decoded.height,
     };
-    out.rows = if (out.height * 1536 >= out.width * 2288) 11 else 9;
+    out.rows = sheetRows(out.width, out.height);
     return out;
 }
 
@@ -1780,7 +1801,7 @@ fn buildNextThumb(fx: *Effects) void {
     }
     var decoded = decodeSheetForThumb(fx, &catalog[index]) orelse return;
     defer freeSheet(&decoded);
-    const rows: usize = if (decoded.height * 1536 >= decoded.width * 2288) 11 else 9;
+    const rows = sheetRows(decoded.width, decoded.height);
     const fw = decoded.width / cols;
     const fh = decoded.height / rows;
     const atlas_row_len = max_catalog * thumb_w * 4;
