@@ -1504,7 +1504,8 @@ fn decodeSheet(fx: *Effects, entry: *const CatalogEntry) ?Sheet {
 
     const decoded = services.decodeImage(encoded, pixel_buf) catch return null;
     if (decoded.width == 0 or decoded.height == 0) return null;
-    const used = decoded.width * decoded.height * 4;
+    const px = std.math.mul(usize, decoded.width, decoded.height) catch return null;
+    const used = std.math.mul(usize, px, 4) catch return null;
     if (used > pixel_buf.len) return null;
     // The decoder slices the caller's buffer, so the pixels are already
     // at the front: keep the allocation and record the used length.

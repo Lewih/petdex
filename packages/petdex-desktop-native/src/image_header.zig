@@ -44,8 +44,9 @@ fn webpSize(b: []const u8) ?Size {
     }
     if (std.mem.eql(u8, kind, "VP8X")) {
         // Extended: canvas (w-1) and (h-1) as 24-bit little endian.
-        const w = std.mem.readInt(u24, b[24..27], .little) + 1;
-        const h = std.mem.readInt(u24, b[27..30], .little) + 1;
+        // Widen before the +1: a 0xFFFFFF field would overflow u24.
+        const w = @as(usize, std.mem.readInt(u24, b[24..27], .little)) + 1;
+        const h = @as(usize, std.mem.readInt(u24, b[27..30], .little)) + 1;
         return nonZero(w, h);
     }
     return null;
@@ -99,6 +100,16 @@ test "pixelBytes sizes to the header, falls back and refuses over the cap" {
     std.mem.writeInt(u32, b[16..20], 0xffffffff, .big);
     std.mem.writeInt(u32, b[20..24], 0xffffffff, .big);
     try std.testing.expectEqual(@as(?usize, null), pixelBytes(&b, std.math.maxInt(usize)));
+}
+
+test "VP8X at the 24-bit limit does not overflow, a truncated one is null" {
+    var b = std.mem.zeroes([30]u8);
+    @memcpy(b[0..4], "RIFF");
+    @memcpy(b[8..12], "WEBP");
+    @memcpy(b[12..16], "VP8X");
+    @memset(b[24..30], 0xff);
+    try std.testing.expectEqual(Size{ .width = 1 << 24, .height = 1 << 24 }, size(&b).?);
+    try std.testing.expect(size(b[0..20]) == null);
 }
 
 test "unknown or short input is null" {

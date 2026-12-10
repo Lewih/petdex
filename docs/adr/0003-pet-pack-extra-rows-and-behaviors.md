@@ -29,4 +29,5 @@ Three optional additions to the v3 manifest. A pack without them is unchanged, a
 
 - `parsePetPackV3` validates the new fields; strictness (undeclared rows, bad ranges are errors) applies at authoring and ingestion time. Clients are encouraged to be lenient at runtime: drop a bad entry with a warning, never fail to show the pet.
 - Submission review still accepts exactly 8x9 and 8x11 sheets (`src/lib/submissions-validation.ts`). Whether taller sheets, such as 34 rows, may be submitted is a separate decision for the maintainers; this ADR does not change it.
+- Size limits: sheets are capped at 40 rows and 16.7 M pixels (`SPRITE_MAX_ROWS`, `SPRITE_MAX_PIXELS` in `src/lib/sprite-atlas.ts`), enforced by validation, policy review and this schema. The native desktop app decodes at most 1536x8320 (12.8 M pixels), so a scaled sheet above that passes the web but is refused there, as before.
 - Hermes' flat `stateRows` + state names (`run`, `wave`, `jump`) map onto `atlas.rows` + canonical names.

@@ -58,13 +58,17 @@ export function OpenInCodexButton({
   // out to be any other shape, since it would misrender there.
   useEffect(() => {
     setIncompatible(false);
+    let cancelled = false;
     const img = new Image();
-    img.onload = () =>
+    img.onload = () => {
+      if (cancelled) return;
       setIncompatible(
         !isCodexCompatibleSheet(img.naturalWidth, img.naturalHeight),
       );
+    };
     img.src = spritesheetUrl;
     return () => {
+      cancelled = true;
       img.onload = null;
     };
   }, [spritesheetUrl]);
