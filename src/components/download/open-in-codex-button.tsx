@@ -6,6 +6,7 @@ import { useTranslations } from "next-intl";
 
 import {
   buildCodexInstallUrl,
+  isCodexCompatibleSheet,
   isCodexDesktopOs,
   openCodexDeepLink,
 } from "@/lib/codex-desktop-link";
@@ -44,6 +45,7 @@ export function OpenInCodexButton({
 }: OpenInCodexButtonProps) {
   const [mounted, setMounted] = useState(false);
   const [supported, setSupported] = useState(false);
+  const [sheetOk, setSheetOk] = useState(false);
   const t = useTranslations("openInCodex");
 
   useEffect(() => {
@@ -51,7 +53,20 @@ export function OpenInCodexButton({
     setSupported(isCodexDesktopOs());
   }, []);
 
-  if (!mounted || !supported) return null;
+  // Hide the button until the sheet is known to fit ChatGPT's 8x9 / 8x11
+  // atlases; taller sheets (named extra rows) would misrender there.
+  useEffect(() => {
+    setSheetOk(false);
+    const img = new Image();
+    img.onload = () =>
+      setSheetOk(isCodexCompatibleSheet(img.naturalWidth, img.naturalHeight));
+    img.src = spritesheetUrl;
+    return () => {
+      img.onload = null;
+    };
+  }, [spritesheetUrl]);
+
+  if (!mounted || !supported || !sheetOk) return null;
 
   const fallbackHref = "https://chatgpt.com/codex/download";
   const deepLink = buildCodexInstallUrl({

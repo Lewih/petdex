@@ -1,6 +1,24 @@
 import { describe, expect, it } from "bun:test";
 
-import { buildCodexInstallUrl } from "@/lib/codex-desktop-link";
+import {
+  buildCodexInstallUrl,
+  isCodexCompatibleSheet,
+} from "@/lib/codex-desktop-link";
+
+describe("isCodexCompatibleSheet", () => {
+  it("accepts 8x9 and 8x11 sheets, scaled or not", () => {
+    expect(isCodexCompatibleSheet(1536, 1872)).toBeTrue();
+    expect(isCodexCompatibleSheet(1536, 2288)).toBeTrue();
+    expect(isCodexCompatibleSheet(768, 1144)).toBeTrue();
+  });
+
+  it("rejects taller 8xN sheets and unknown shapes", () => {
+    expect(isCodexCompatibleSheet(1536, 34 * 208)).toBeFalse();
+    expect(isCodexCompatibleSheet(1536, 12 * 208)).toBeFalse();
+    expect(isCodexCompatibleSheet(1000, 1000)).toBeFalse();
+    expect(isCodexCompatibleSheet(0, 0)).toBeFalse();
+  });
+});
 
 describe("buildCodexInstallUrl", () => {
   it("builds the install link ChatGPT.app's own parser accepts", () => {

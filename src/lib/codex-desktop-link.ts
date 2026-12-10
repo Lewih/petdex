@@ -1,5 +1,7 @@
 /** codex:// deep link builder for installing a Petdex pet into Codex Desktop. */
 
+import { detectSpriteAtlas } from "@/lib/sprite-atlas";
+
 /**
  * Codex Desktop ships for macOS and Windows, unlike Petdex Desktop
  * (mac-only), so this checks both instead of reusing isMacDesktop from
@@ -20,6 +22,17 @@ export function isCodexDesktopOs(): boolean {
   const isMac = /^Mac/i.test(platform) || /Mac OS X/i.test(ua);
   const isWindows = /^Win/i.test(platform) || /Windows/i.test(ua);
   return isMac || isWindows;
+}
+
+/**
+ * ChatGPT.app reads only the classic 8x9 and v2 8x11 atlases (its
+ * `spriteVersionNumber` is 1 or 2), so a taller 8xN sheet would misrender
+ * there. Petdex stores no sheet dimensions for approved pets, so callers
+ * pass the loaded image's natural size.
+ */
+export function isCodexCompatibleSheet(width: number, height: number): boolean {
+  const atlas = detectSpriteAtlas(width, height);
+  return atlas !== null && atlas.rows <= 11;
 }
 
 export type CodexInstallPet = {
