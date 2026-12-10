@@ -40,6 +40,26 @@ const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export const petAnimationStateSchema = z.enum(PET_ANIMATION_STATES);
 export const petLicenseSchema = z.enum(PET_LICENSES);
 
+export const PET_INTERACTION_BEHAVIORS = [
+  "poke",
+  "held",
+  "fall",
+  "land",
+  "sleep",
+  "wake",
+] as const;
+
+export const PET_BEHAVIOR_KEYS = [
+  ...PET_ANIMATION_STATES,
+  ...PET_INTERACTION_BEHAVIORS,
+] as const;
+
+export type PetBehaviorKey = (typeof PET_BEHAVIOR_KEYS)[number];
+
+const EXTRA_ROW_NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+const CANONICAL_STATE_SET: ReadonlySet<string> = new Set(PET_ANIMATION_STATES);
+
 export const petAtlasStateSpecSchema = z.object({
   row: z.int().nonnegative(),
   frames: z.int().positive(),
@@ -57,6 +77,20 @@ export const petPackAtlasSchema = z
       .refine((states) => states.idle !== undefined, {
         message: "atlas.states must include the canonical 'idle' state",
       }),
+    // Optional named rows beyond the nine canonical states.
+    rows: z
+      .record(
+        z
+          .string()
+          .min(1)
+          .max(32)
+          .regex(
+            EXTRA_ROW_NAME_PATTERN,
+            "row name must be lowercase kebab-case",
+          ),
+        petAtlasStateSpecSchema,
+      )
+      .optional(),
   })
   .superRefine((atlas, ctx) => {
     if (atlas.width % atlas.frameWidth !== 0) {
@@ -79,20 +113,36 @@ export const petPackAtlasSchema = z
     const columns = Math.floor(atlas.width / atlas.frameWidth);
     const rows = Math.floor(atlas.height / atlas.frameHeight);
 
-    for (const [stateName, spec] of Object.entries(atlas.states)) {
-      if (!spec) continue;
-      if (spec.row >= rows) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["states", stateName, "row"],
-          message: `state '${stateName}' row ${spec.row} exceeds atlas row count ${rows}`,
-        });
+    const groups = [
+      ["states", atlas.states],
+      ["rows", atlas.rows ?? {}],
+    ] as const;
+    for (const [group, specs] of groups) {
+      for (const [stateName, spec] of Object.entries(specs)) {
+        if (!spec) continue;
+        if (spec.row >= rows) {
+          ctx.addIssue({
+            code: "custom",
+            path: [group, stateName, "row"],
+            message: `${group} '${stateName}' row ${spec.row} exceeds atlas row count ${rows}`,
+          });
+        }
+        if (spec.frames > columns) {
+          ctx.addIssue({
+            code: "custom",
+            path: [group, stateName, "frames"],
+            message: `${group} '${stateName}' frames ${spec.frames} exceeds atlas column count ${columns}`,
+          });
+        }
       }
-      if (spec.frames > columns) {
+    }
+
+    for (const name of Object.keys(atlas.rows ?? {})) {
+      if (CANONICAL_STATE_SET.has(name)) {
         ctx.addIssue({
           code: "custom",
-          path: ["states", stateName, "frames"],
-          message: `state '${stateName}' frames ${spec.frames} exceeds atlas column count ${columns}`,
+          path: ["rows", name],
+          message: `atlas.rows '${name}' collides with a canonical state name`,
         });
       }
     }
@@ -130,6 +180,29 @@ export const petPackGameSchema = z.object({
   stats: petPackFighterStatsSchema,
 });
 
+const rowRefSchema = z.string().min(1).max(32);
+
+// Unknown keys are stripped, not rejected: a pack stays valid for clients
+// that only know part of the vocabulary.
+export const petPackBehaviorSchema = z
+  .object({
+    row: rowRefSchema.optional(),
+    rows: z.array(rowRefSchema).min(1).max(16).optional(),
+    holdSeconds: z.int().min(1).max(3600).optional(),
+    afterSeconds: z.int().min(10).max(86400).optional(),
+  })
+  .refine((b) => (b.row === undefined) !== (b.rows === undefined), {
+    message: "behavior needs exactly one of 'row' or 'rows'",
+  });
+
+export const petPackBehaviorsSchema = z.object(
+  Object.fromEntries(
+    PET_BEHAVIOR_KEYS.map((key) => [key, petPackBehaviorSchema.optional()]),
+  ) as Record<PetBehaviorKey, z.ZodOptional<typeof petPackBehaviorSchema>>,
+);
+
+export const PET_FACINGS = ["left", "right"] as const;
+
 export const petPackV3Schema = z
   .object({
     schemaVersion: z.literal(PET_PACK_V3_SCHEMA_VERSION),
@@ -143,8 +216,34 @@ export const petPackV3Schema = z
     atlas: petPackAtlasSchema,
     sound: petPackSoundSchema.optional(),
     game: petPackGameSchema.optional(),
+    behaviors: petPackBehaviorsSchema.optional(),
+    facing: z.enum(PET_FACINGS).optional(),
   })
   .superRefine((pack, ctx) => {
+    for (const [key, behavior] of Object.entries(pack.behaviors ?? {})) {
+      if (!behavior) continue;
+      if (behavior.afterSeconds !== undefined && key !== "sleep") {
+        ctx.addIssue({
+          code: "custom",
+          path: ["behaviors", key, "afterSeconds"],
+          message: "afterSeconds is only valid on the 'sleep' behavior",
+        });
+      }
+      for (const ref of behavior.rows ?? [behavior.row ?? ""]) {
+        const declared =
+          (CANONICAL_STATE_SET.has(ref) &&
+            pack.atlas.states[ref as PetAnimationState] !== undefined) ||
+          pack.atlas.rows?.[ref] !== undefined;
+        if (!declared) {
+          ctx.addIssue({
+            code: "custom",
+            path: ["behaviors", key],
+            message: `behavior '${key}' names undeclared row '${ref}'`,
+          });
+        }
+      }
+    }
+
     if (!pack.game) return;
     const { hitbox } = pack.game;
     if (hitbox.x + hitbox.width > pack.atlas.frameWidth) {

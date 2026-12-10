@@ -255,6 +255,122 @@ describe("pet-pack-v3 contract", () => {
   });
 });
 
+describe("pet-pack-v3 extra rows and behaviors", () => {
+  const withExtras = (extra: Record<string, unknown> = {}) => ({
+    ...makeValidPack(),
+    atlas: {
+      ...makeValidPack().atlas,
+      height: 2288,
+      rows: {
+        munching: { row: 9, frames: 6 },
+        onsen: { row: 10, frames: 6 },
+      },
+    },
+    behaviors: {
+      idle: { rows: ["idle", "munching"], holdSeconds: 30 },
+      failed: { row: "idle" },
+      sleep: { row: "onsen", afterSeconds: 300 },
+    },
+    facing: "right",
+    ...extra,
+  });
+
+  it("parses extra rows, behaviors and facing", () => {
+    const parsed = parsePetPackV3(withExtras());
+    expect(parsed.atlas.rows?.onsen).toEqual({ row: 10, frames: 6 });
+    expect(parsed.behaviors?.sleep).toEqual({
+      row: "onsen",
+      afterSeconds: 300,
+    });
+    expect(parsed.facing).toBe("right");
+  });
+
+  it("keeps packs without the new fields valid and unchanged", () => {
+    const parsed = parsePetPackV3(makeValidPack());
+    expect(parsed.atlas.rows).toBeUndefined();
+    expect(parsed.behaviors).toBeUndefined();
+    expect(parsed.facing).toBeUndefined();
+  });
+
+  it("strips unknown behavior keys instead of failing", () => {
+    const parsed = parsePetPackV3(
+      withExtras({
+        behaviors: { idle: { row: "idle" }, cuddle: { row: "idle" } },
+      }),
+    );
+    expect(parsed.behaviors).toEqual({ idle: { row: "idle" } });
+  });
+
+  it("rejects behaviors naming an undeclared row", () => {
+    expect(() =>
+      parsePetPackV3(withExtras({ behaviors: { failed: { row: "crying" } } })),
+    ).toThrow();
+    expect(() =>
+      parsePetPackV3(
+        withExtras({ behaviors: { idle: { rows: ["idle", "nope"] } } }),
+      ),
+    ).toThrow();
+  });
+
+  it("rejects behaviors with both or neither of row and rows", () => {
+    expect(() =>
+      parsePetPackV3(
+        withExtras({ behaviors: { idle: { row: "idle", rows: ["idle"] } } }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parsePetPackV3(withExtras({ behaviors: { idle: { holdSeconds: 5 } } })),
+    ).toThrow();
+  });
+
+  it("clamps nothing silently: bad holdSeconds / afterSeconds are rejected", () => {
+    expect(() =>
+      parsePetPackV3(
+        withExtras({ behaviors: { idle: { row: "idle", holdSeconds: 0 } } }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parsePetPackV3(
+        withExtras({ behaviors: { sleep: { row: "onsen", afterSeconds: 5 } } }),
+      ),
+    ).toThrow();
+    expect(() =>
+      parsePetPackV3(
+        withExtras({ behaviors: { idle: { row: "idle", afterSeconds: 60 } } }),
+      ),
+    ).toThrow();
+  });
+
+  it("rejects extra rows that shadow a canonical state, sit off the atlas or are badly named", () => {
+    const atlas = (rows: Record<string, unknown>) => ({
+      ...makeValidPack().atlas,
+      rows,
+    });
+    expect(() =>
+      parsePetPackV3({
+        ...makeValidPack(),
+        atlas: atlas({ idle: { row: 9, frames: 6 } }),
+      }),
+    ).toThrow();
+    expect(() =>
+      parsePetPackV3({
+        ...makeValidPack(),
+        atlas: atlas({ far: { row: 11, frames: 6 } }),
+      }),
+    ).toThrow();
+    expect(() =>
+      parsePetPackV3({
+        ...makeValidPack(),
+        atlas: atlas({ Far_Away: { row: 9, frames: 6 } }),
+      }),
+    ).toThrow();
+  });
+
+  it("rejects an unknown facing value", () => {
+    expect(() => parsePetPackV3(withExtras({ facing: "up" }))).toThrow();
+  });
+});
+
 describe("isGameDerivatableLicense", () => {
   const expected: Record<PetLicense, boolean> = {
     cc0: true,
