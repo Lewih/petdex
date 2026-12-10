@@ -32,7 +32,7 @@ export function isCodexDesktopOs(): boolean {
  */
 export function isCodexCompatibleSheet(width: number, height: number): boolean {
   const atlas = detectSpriteAtlas(width, height);
-  return atlas !== null && atlas.rows <= 11;
+  return atlas !== null && (atlas.rows === 9 || atlas.rows === 11);
 }
 
 export type CodexInstallPet = {

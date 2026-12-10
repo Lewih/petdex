@@ -15,6 +15,8 @@ describe("isCodexCompatibleSheet", () => {
   it("rejects taller 8xN sheets and unknown shapes", () => {
     expect(isCodexCompatibleSheet(1536, 34 * 208)).toBeFalse();
     expect(isCodexCompatibleSheet(1536, 12 * 208)).toBeFalse();
+    // ChatGPT knows exactly 9 and 11 rows; 10 is a valid petdex sheet, not its.
+    expect(isCodexCompatibleSheet(1536, 10 * 208)).toBeFalse();
     expect(isCodexCompatibleSheet(1000, 1000)).toBeFalse();
     expect(isCodexCompatibleSheet(0, 0)).toBeFalse();
   });
