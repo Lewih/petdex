@@ -4,6 +4,7 @@ import {
   canonicalSpriteDimensions,
   detectSpriteAtlas,
   SPRITE_MAX_ROWS,
+  withinSpriteLimits,
 } from "@/lib/sprite-atlas";
 
 describe("sprite atlas geometry", () => {
@@ -70,6 +71,16 @@ describe("sprite atlas geometry", () => {
     });
     expect(detectSpriteAtlas(1536, (SPRITE_MAX_ROWS + 1) * 208)).toBeNull();
     expect(detectSpriteAtlas(1536, 8 * 208)).toBeNull();
+  });
+
+  it("flags sheets over the dimension or pixel limits", () => {
+    expect(withinSpriteLimits(1536, 2288)).toBeTrue();
+    expect(withinSpriteLimits(3072, 4576)).toBeTrue();
+    expect(withinSpriteLimits(1536, SPRITE_MAX_ROWS * 208)).toBeTrue();
+    // 2x 40 rows: 3072 x 16640 is within neither limit.
+    expect(withinSpriteLimits(3072, 16640)).toBeFalse();
+    // Within the side limit but over the pixel budget (4x classic).
+    expect(withinSpriteLimits(6144, 7488)).toBeFalse();
   });
 
   it("sizes canonical dimensions for an explicit row count", () => {

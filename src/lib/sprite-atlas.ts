@@ -18,6 +18,17 @@ export const SPRITE_CLASSIC_ROWS = 9;
 export const SPRITE_MAX_ROWS = 40;
 /** Largest sheet (width x height, in pixels) any pipeline stage will decode. */
 export const SPRITE_MAX_PIXELS = 16_777_216;
+/** Tallest side any stage accepts: SPRITE_MAX_ROWS rows at 1x. */
+export const SPRITE_MAX_DIMENSION = SPRITE_MAX_ROWS * SPRITE_FRAME_HEIGHT;
+
+/** Size limits shared by submission validation and policy review. */
+export function withinSpriteLimits(width: number, height: number): boolean {
+  return (
+    width <= SPRITE_MAX_DIMENSION &&
+    height <= SPRITE_MAX_DIMENSION &&
+    width * height <= SPRITE_MAX_PIXELS
+  );
+}
 
 /**
  * Identify a supported atlas from its dimensions without decoding pixels.

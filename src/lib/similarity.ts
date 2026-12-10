@@ -21,6 +21,7 @@ import {
   embedTextValue,
   PETDEX_EMBEDDING_MODEL,
 } from "@/lib/embeddings";
+import { SPRITE_MAX_PIXELS } from "@/lib/sprite-atlas";
 import { isAllowedAssetUrl } from "@/lib/url-allowlist";
 
 const FRAME_W = 192;
@@ -44,7 +45,7 @@ export async function dhashFromSpriteBuffer(
   buf: Buffer,
 ): Promise<string | null> {
   try {
-    const frame = await sharp(buf)
+    const frame = await sharp(buf, { limitInputPixels: SPRITE_MAX_PIXELS })
       .extract({ left: 0, top: 0, width: FRAME_W, height: FRAME_H })
       .resize(9, 8, { fit: "fill" })
       .grayscale()

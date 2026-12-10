@@ -2,7 +2,11 @@ import {
   BLOCKED_KEYWORD_REASON,
   findBlockedKeyword,
 } from "@/lib/keyword-blocklist";
-import { detectSpriteAtlas, SPRITE_MAX_ROWS } from "@/lib/sprite-atlas";
+import {
+  detectSpriteAtlas,
+  SPRITE_MAX_ROWS,
+  withinSpriteLimits,
+} from "@/lib/sprite-atlas";
 import { normalizeSpriteVersionNumber } from "@/lib/sprite-version";
 import { isAllowedAssetUrl } from "@/lib/url-allowlist";
 import { containsUrl, URL_BLOCKED_REASON } from "@/lib/url-blocklist";
@@ -125,6 +129,15 @@ export function validateSubmission(
     };
   }
   const atlas = detectSpriteAtlas(width, height);
+  if (atlas && !withinSpriteLimits(width, height)) {
+    return {
+      ok: false,
+      status: 400,
+      error: "invalid_spritesheet",
+      message: `Spritesheet is too large. Got ${width}x${height}; the limit is ${SPRITE_MAX_ROWS} rows and about 16.7 million pixels.`,
+      got: { width, height },
+    };
+  }
   if (!atlas) {
     return {
       ok: false,

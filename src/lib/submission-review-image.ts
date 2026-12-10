@@ -7,15 +7,15 @@ import {
   SPRITE_COLUMNS,
   SPRITE_FRAME_HEIGHT,
   SPRITE_FRAME_WIDTH,
+  SPRITE_MAX_DIMENSION,
   SPRITE_MAX_PIXELS,
-  SPRITE_MAX_ROWS,
 } from "@/lib/sprite-atlas";
 
 const POLICY_BACKGROUND = { r: 120, g: 120, b: 120 };
 // Preserve the largest integer-cell atlas accepted by sprite-atlas.ts: the
 // tallest sheet (SPRITE_MAX_ROWS rows at 1x) must still reach the visual
 // review stage. The pixel budget below caps larger scales.
-const MAX_POLICY_SOURCE_DIMENSION = SPRITE_MAX_ROWS * SPRITE_FRAME_HEIGHT;
+const MAX_POLICY_SOURCE_DIMENSION = SPRITE_MAX_DIMENSION;
 const MAX_POLICY_SOURCE_PIXELS = SPRITE_MAX_PIXELS;
 const MAX_POLICY_OUTPUT_CHARS = 2 * 1024 * 1024;
 
@@ -62,7 +62,9 @@ export async function preparePolicyReviewImage(
     }
 
     const canonical = canonicalSpriteDimensions(layout.version, layout.rows);
-    const source = await sharp(spriteBuffer)
+    const source = await sharp(spriteBuffer, {
+      limitInputPixels: MAX_POLICY_SOURCE_PIXELS,
+    })
       .ensureAlpha()
       .resize({
         width: canonical.width,

@@ -1470,6 +1470,9 @@ const max_sheet_pixel_bytes: usize = 1536 * (max_sheet_rows * 208) * 4;
 /// full 9 rows read as classic; the count is capped at `max_sheet_rows`.
 fn sheetRows(width: usize, height: usize) usize {
     if (width == 0) return 9;
+    // Only an exact multiple is a taller sheet; anything else keeps the old
+    // 9-or-11 reading so an odd sheet already on disk is not re-gridded.
+    if (height * 1536 % (width * 208) != 0) return if (height * 1536 >= width * 2288) 11 else 9;
     const rows = height * 1536 / (width * 208);
     return @min(@max(rows, 9), max_sheet_rows);
 }
@@ -1480,6 +1483,8 @@ test "sheetRows reads classic, v2 and taller sheets" {
     try std.testing.expectEqual(@as(usize, 34), sheetRows(1536, 34 * 208));
     try std.testing.expectEqual(@as(usize, 34), sheetRows(768, 34 * 104));
     try std.testing.expectEqual(@as(usize, 9), sheetRows(1536, 2000));
+    try std.testing.expectEqual(@as(usize, 9), sheetRows(1536, 2100));
+    try std.testing.expectEqual(@as(usize, 11), sheetRows(1536, 2300));
     try std.testing.expectEqual(@as(usize, 9), sheetRows(0, 100));
 }
 

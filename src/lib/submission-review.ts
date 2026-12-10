@@ -19,7 +19,7 @@ import {
   scanPetSecurity,
 } from "@/lib/pet-security";
 import { readResponseBodyBounded } from "@/lib/response-body";
-import { detectSpriteAtlas } from "@/lib/sprite-atlas";
+import { detectSpriteAtlas, SPRITE_MAX_PIXELS } from "@/lib/sprite-atlas";
 import { decideAutomatedReview } from "@/lib/submission-review-decision";
 import { preparePolicyReviewImage } from "@/lib/submission-review-image";
 import {
@@ -1269,7 +1269,7 @@ function emptyChecks(dryRun: boolean): ReviewChecks {
 
 async function dhashFromSpriteBuffer(buf: Buffer): Promise<string | null> {
   try {
-    const frame = await sharp(buf)
+    const frame = await sharp(buf, { limitInputPixels: SPRITE_MAX_PIXELS })
       .extract({ left: 0, top: 0, width: FRAME_W, height: FRAME_H })
       .resize(9, 8, { fit: "fill" })
       .grayscale()
